@@ -232,8 +232,15 @@ def ask_ollama(prompt, system_prompt=None, model="granite4.1:3b", max_tokens=512
         response = requests.post(OLLAMA_URL, json=payload, timeout=timeout)
         response.raise_for_status()
         return response.json().get('response', '').strip()
+    except requests.exceptions.ConnectionError:
+        return (
+            "🤖 El asistente IA usa un modelo de lenguaje que corre localmente (Ollama) "
+            "y no está disponible en esta demo pública, ya que requiere más recursos de los "
+            "que ofrece el hosting gratuito. En el entorno de desarrollo local, este chat "
+            "responde con datos reales del sistema. Puedes ver un ejemplo en el video demo del proyecto."
+        )
     except Exception as e:
-        return f"Error al consultar Ollama: {str(e)}"
+        return f"Error al consultar el asistente: {str(e)}"
 
 def chat_global(question):
     """CHAT-G: pregunta global sobre cuentas por pagar y por cobrar (combinado)."""
