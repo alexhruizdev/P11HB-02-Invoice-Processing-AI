@@ -1,0 +1,16 @@
+FACTURA DE VENTA
+Cliente: Comercializadora Andina S.A.S.
+NIT: 800.111.222-3
+Email: compras@andina.com.co
+
+Número de Factura: CA-2026-115
+Fecha de emisión: 20 de mayo de 2026
+Fecha de vencimiento: 19 de junio de 2026
+
+Descripción de servicios:
+- Renovación licencias anuales - 20 unidades x $120.000 = $2.400.000
+- Consultoría de procesos - 1 servicio x $1.200.000 = $1.200.000
+
+Subtotal: $3.600.000
+IVA (19%): $684.000
+TOTAL: $4.284.000

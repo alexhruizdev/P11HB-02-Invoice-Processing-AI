@@ -1,0 +1,18 @@
+FACTURA DE VENTA
+Cliente: Distribuciones del Norte Ltda
+NIT: 800.222.333-4
+Email: pagos@distribucionesnorte.com
+Dirección: Cra 11H N° 22-22
+Teléfono: 789-324 569
+
+Número de Factura: DN-2026-063
+Fecha de emisión: 25 de marzo de 2026
+Fecha de vencimiento: 24 de abril de 2026
+
+Descripción de servicios:
+- Hosting anual cloud - 1 servicio x $900.000 = $900.000
+- Certificado SSL - 1 unidad x $150.000 = $150.000
+
+Subtotal: $1.050.000
+IVA (19%): $199.500
+TOTAL: $1.249.500

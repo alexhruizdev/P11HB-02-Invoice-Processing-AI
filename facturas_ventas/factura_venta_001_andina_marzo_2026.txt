@@ -1,0 +1,18 @@
+FACTURA DE VENTA
+Cliente: Comercializadora Andina S.A.S.
+NIT: 800.111.222-3
+Email: compras@andina.com.co
+Dirección: Cra 23A N° 11-22
+Teléfono: 123-456 789
+
+Número de Factura: CA-2026-101
+Fecha de emisión: 01 de marzo de 2026
+Fecha de vencimiento: 31 de marzo de 2026
+
+Descripción de servicios:
+- Licencias software CRM - 20 unidades x $120.000 = $2.400.000
+- Implementación y configuración - 1 servicio x $800.000 = $800.000
+
+Subtotal: $3.200.000
+IVA (19%): $608.000
+TOTAL: $3.808.000

@@ -1,0 +1,18 @@
+FACTURA DE VENTA
+Proveedor: TechSolutions SAS
+NIT: 900.123.456-7
+Email: facturacion@techsolutions.com
+Dirección: Cra 3HB N° 09-11
+Teléfono: 159-357 147
+
+Número de Factura: TS-2026-001
+Fecha de emisión: 05 de abril de 2026
+Fecha de vencimiento: 05 de mayo de 2026
+
+Descripción de servicios:
+- Licencias software ERP - 12 unidades x $150.000 = $1.800.000
+- Soporte técnico mensual - 1 servicio x $500.000 = $500.000
+
+Subtotal: $2.300.000
+IVA (19%): $437.000
+TOTAL: $2.737.000

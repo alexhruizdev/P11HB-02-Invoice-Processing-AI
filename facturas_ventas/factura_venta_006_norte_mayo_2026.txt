@@ -1,0 +1,15 @@
+FACTURA DE VENTA
+Cliente: Distribuciones del Norte Ltda
+NIT: 800.222.333-4
+Email: pagos@distribucionesnorte.com
+
+Número de Factura: DN-2026-078
+Fecha de emisión: 01 de mayo de 2026
+Fecha de vencimiento: 31 de mayo de 2026
+
+Descripción de servicios:
+- Mantenimiento correctivo de sistema - 1 servicio x $700.000 = $700.000
+
+Subtotal: $700.000
+IVA (19%): $133.000
+TOTAL: $833.000

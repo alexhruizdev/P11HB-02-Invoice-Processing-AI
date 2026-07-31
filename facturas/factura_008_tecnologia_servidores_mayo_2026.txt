@@ -1,0 +1,17 @@
+FACTURA DE VENTA
+Proveedor: DataCore Infraestructura SAS
+NIT: 900.567.890-4
+Email: facturacion@datacore.com
+
+Número de Factura: DC-2026-231
+Fecha de emisión: 20 de mayo de 2026
+Fecha de vencimiento: 20 de junio de 2026
+
+Descripción de servicios:
+- Servidor Dell PowerEdge R450 - 1 unidad x $18.500.000 = $18.500.000
+- Instalación y configuración - 1 servicio x $1.200.000 = $1.200.000
+- Garantía extendida 3 años - 1 servicio x $2.300.000 = $2.300.000
+
+Subtotal: $22.000.000
+IVA (19%): $4.180.000
+TOTAL: $26.180.000

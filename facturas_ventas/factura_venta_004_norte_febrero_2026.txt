@@ -1,0 +1,17 @@
+FACTURA DE VENTA
+Cliente: Distribuciones del Norte Ltda
+NIT: 800.222.333-4
+Email: pagos@distribucionesnorte.com
+Dirección: Cra 11H N° 22-22
+Teléfono: 789-324 569
+
+Número de Factura: DN-2026-050
+Fecha de emisión: 10 de febrero de 2026
+Fecha de vencimiento: 12 de marzo de 2026
+
+Descripción de servicios:
+- Desarrollo de sitio web corporativo - 1 servicio x $3.500.000 = $3.500.000
+
+Subtotal: $3.500.000
+IVA (19%): $665.000
+TOTAL: $4.165.000

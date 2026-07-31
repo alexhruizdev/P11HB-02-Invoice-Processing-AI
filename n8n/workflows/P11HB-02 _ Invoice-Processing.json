@@ -1,0 +1,1642 @@
+{
+  "name": "P11HB-02 | Invoice-Processing",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -1424,
+        32
+      ],
+      "id": "19110891-0151-4a17-8ac6-b7ca578492f1",
+      "name": "Start"
+    },
+    {
+      "parameters": {
+        "jsCode": "const fs = require('fs');\n\nconst proveedores = fs.readdirSync('/files2')\n  .filter(f => f.endsWith('.txt'))\n  .map(f => ({ json: { filename: f, tipo: 'PROVEEDOR', carpeta: '/files2' } }));\n\nconst clientes = fs.readdirSync('/files3')\n  .filter(f => f.endsWith('.txt'))\n  .map(f => ({ json: { filename: f, tipo: 'CLIENTE', carpeta: '/files3' } }));\n\nreturn [...proveedores, ...clientes];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1264,
+        32
+      ],
+      "id": "7a6d2578-3c7c-409d-8431-9cc756234112",
+      "name": "List Invoice File"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "name": "Replace Me",
+      "typeVersion": 1,
+      "position": [
+        -864,
+        112
+      ],
+      "id": "7e4d2107-8780-4e18-a8b7-f5e0c6b91efb",
+      "placeholder": true
+    },
+    {
+      "parameters": {
+        "options": {
+          "reset": false
+        }
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        -1040,
+        32
+      ],
+      "id": "207e721a-a0b5-46ea-9618-b6f4c347b2cf",
+      "name": "Split in Batches"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n  '{{ $json.filename }}'::text AS filename,\n  COUNT(*) AS veces_procesada\nFROM processed_files\nWHERE filename = '{{ $json.filename }}';",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -864,
+        -64
+      ],
+      "id": "d12dcac7-6af3-49aa-a075-5339aa3b402a",
+      "name": "Check Duplicate",
+      "credentials": {
+        "postgres": {
+          "id": "kmBizOf4qGBGEmNC",
+          "name": "Postgres account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "72b03505-f096-42c6-aef8-208b5886ce71",
+              "leftValue": "={{ Number($json.veces_procesada) }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -688,
+        -64
+      ],
+      "id": "40d4789d-128d-4496-ae11-bdfc75e6cd9d",
+      "name": "¿Ya Procesada?"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        -480,
+        -160
+      ],
+      "id": "b554c47c-afd4-436c-9440-a7f74106b3b6",
+      "name": "Skip - Ya Procesada"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const fs = require('fs');\n\n// Determinar carpeta basada en tipo o inferir del nombre\nlet carpeta = $json.carpeta;\nlet tipo = $json.tipo;\n\nif (!carpeta) {\n  // Si no viene carpeta, usar tipo\n  if (tipo === 'CLIENTE') {\n    carpeta = '/files3';\n  } else if (tipo === 'PROVEEDOR') {\n    carpeta = '/files2';\n  } else {\n    // Inferir del nombre: si contiene \"venta\", es cliente\n    if ($json.filename && $json.filename.includes('venta')) {\n      carpeta = '/files3';\n      tipo = 'CLIENTE';\n    } else {\n      carpeta = '/files2';\n      tipo = 'PROVEEDOR';\n    }\n  }\n}\n\nconst filePath = carpeta + '/' + $json.filename;\nconst content = fs.readFileSync(filePath, 'utf-8');\n\nreturn {\n  json: {\n    filename: $json.filename,\n    invoice_text: content,\n    tipo: tipo,\n    carpeta: carpeta\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -480,
+        32
+      ],
+      "id": "bfb36d99-102e-4369-a24a-253293cfe4a6",
+      "name": "Extract Text"
+    },
+    {
+      "parameters": {
+        "model": "granite4.1:3b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        -288,
+        224
+      ],
+      "id": "1495b96a-bc13-4095-9556-0a444a4b3abd",
+      "name": "Ollama Chat Model",
+      "credentials": {
+        "ollamaApi": {
+          "id": "aVvIt1Lbo4k78JIt",
+          "name": "Ollama account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Analiza el siguiente texto de factura y extrae la información estructurada.\n\nDevuelve ÚNICAMENTE un objeto JSON válido. Sin texto antes ni después. Sin Markdown.\n\nSi un dato existe en el texto, extráelo aunque esté en líneas separadas, con mayúsculas/minúsculas mezcladas, o precedido por etiquetas como:\n- Tel:\n- Telefono:\n- Dirección:\n- Dir:\n- Domicilio:\n- Contacto:\n- Email:\n- Correo:\n- NIT:\n- No. Factura:\n- Factura:\n- N°:\n- No:\n\nSi teléfono o dirección aparecen en cualquier parte del texto, inclúyelos.\nSi no aparecen, deja null.\n\n{\n  \"proveedor\": {\n    \"nombre\": \"\",\n    \"nit\": \"\",\n    \"email\": \"\",\n    \"telefono\": null,\n    \"direccion\": null\n  },\n  \"numero_factura\": \"\",\n  \"fecha_emision\": null,\n  \"fecha_vencimiento\": null,\n  \"subtotal\": 0,\n  \"impuestos\": 0,\n  \"total\": 0,\n  \"moneda\": \"COP\",\n  \"categoria\": \"\",\n  \"descripcion\": \"\",\n  \"items\": [\n    {\n      \"descripcion\": \"\",\n      \"cantidad\": 1,\n      \"precio_unitario\": 0,\n      \"subtotal\": 0\n    }\n  ],\n  \"alertas\": []\n}\n\nREGLAS:\n- fechas en formato ISO 8601 (YYYY-MM-DD) si están explícitas — si no, null\n- moneda: COP / USD / EUR\n- categoria: SERVICIOS / PRODUCTOS / ARRIENDOS / TECNOLOGIA / OTROS\n- alertas: lista de observaciones del LLM (ej: \"Fecha de vencimiento en 3 días\", \"IVA no discriminado\")\n- todos los montos como números, sin símbolos ni comas\n- si un campo está ausente, no lo inventes\n- si un valor está parcialmente visible, extrae la parte legible más útil\n\nTexto de la factura:\n{{ $json.invoice_text }}",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        -288,
+        32
+      ],
+      "id": "da389a21-e8a9-4d5c-9770-c72bf778c11e",
+      "name": "Generate Invoice Data"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const raw = $input.item.json.text || $input.item.json.response || $input.item.json.content;\nconst cleaned = raw.replace(/```json/g, '').replace(/```/g, '').trim();\nlet parsed;\ntry {\n  parsed = JSON.parse(cleaned);\n} catch (e) {\n  throw new Error('JSON inválido del LLM: ' + e.message + ' | Raw: ' + cleaned.substring(0, 200));\n}\nconst filename = $('Extract Text').item.json.filename;\nconst tipo = $('Extract Text').item.json.tipo;\nreturn {\n  json: {\n    filename: filename,\n    tipo: tipo,\n    invoice_data: parsed\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        0,
+        32
+      ],
+      "id": "7f5c3bb5-b8ea-4236-a605-1c29afc20bc3",
+      "name": "Parse Invoice JSON"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const data = $input.item.json.invoice_data;\nconst filename = $input.item.json.filename;\nconst tipo = $input.item.json.tipo;\nconst cleanText = (v) => {\n  if (v === null || v === undefined) return '';\n  return String(v).trim();\n};\nconst items = (data.items || []).map(it => ({\n  descripcion: cleanText(it.descripcion) || 'Sin descripción',\n  cantidad: Number(it.cantidad) || 1,\n  precio_unitario: Number(it.precio_unitario) || 0,\n  subtotal: Number(it.subtotal) || 0\n}));\nconst sumaLineas = items.reduce((acc, it) => acc + it.subtotal, 0);\nconst subtotalFactura = Number(data.subtotal) || 0;\nconst total = Number(data.total) || 0;\nconst alertas = Array.isArray(data.alertas) ? [...data.alertas] : [];\nif (subtotalFactura > 0 && Math.abs(sumaLineas - subtotalFactura) / subtotalFactura > 0.01) {\n  alertas.push(`RN-004: Subtotal (${subtotalFactura}) no coincide con suma de líneas (${sumaLineas})`);\n}\n\n// LLM-001: regla de respaldo por palabras clave — nunca confiar 100% en el LLM\n// para campos con lista fija de valores válidos.\nconst categoriasValidas = ['SERVICIOS', 'PRODUCTOS', 'ARRIENDOS', 'TECNOLOGIA', 'OTROS'];\nconst textoCompleto = (cleanText(data.descripcion) + ' ' + items.map(i => i.descripcion).join(' ')).toLowerCase();\n\nlet categoria = categoriasValidas.includes(data.categoria) ? data.categoria : 'OTROS';\n\nif (/arriendo|alquiler|arrendamiento/.test(textoCompleto)) {\n  categoria = 'ARRIENDOS';\n} else if (/servidor|licencia|software|hosting|hardware|red lan|antivirus|informátic/.test(textoCompleto)) {\n  categoria = 'TECNOLOGIA';\n} else if (/resma|cartucho|papel|insumos de oficina|papeler[ií]a/.test(textoCompleto)) {\n  categoria = 'PRODUCTOS';\n}\n\nconst monedasValidas = ['COP', 'USD', 'EUR'];\nconst moneda = monedasValidas.includes(data.moneda) ? data.moneda : 'COP';\nreturn {\n  json: {\n    filename,\n    tipo,\n    proveedor: {\n      nombre: cleanText(data.proveedor?.nombre) || 'Sin nombre',\n      nit: data.proveedor?.nit || null,\n      email: data.proveedor?.email || null,\n      telefono: cleanText(data.proveedor?.telefono) || null,\n      direccion: cleanText(data.proveedor?.direccion) || null\n    },\n    numero_factura: data.numero_factura || filename,\n    fecha_emision: data.fecha_emision || null,\n    fecha_vencimiento: data.fecha_vencimiento || null,\n    subtotal: subtotalFactura,\n    impuestos: Number(data.impuestos) || 0,\n    total: total,\n    moneda,\n    categoria,\n    descripcion: cleanText(data.descripcion) || '',\n    items,\n    alertas\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        192,
+        32
+      ],
+      "id": "f0008557-b88b-4285-b302-99f6538e25f2",
+      "name": "Validate Invoice Data"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO suppliers (nombre, nit, email, telefono, direccion)\nVALUES ('{{ $json.proveedor.nombre }}', '{{ $json.proveedor.nit }}', '{{ $json.proveedor.email }}', '{{ $json.proveedor.telefono }}', '{{ $json.proveedor.direccion }}')\nON CONFLICT (nit) DO UPDATE SET\n  nombre = EXCLUDED.nombre,\n  email = EXCLUDED.email,\n  telefono = EXCLUDED.telefono,\n  direccion = EXCLUDED.direccion\nRETURNING supplier_id;",
+        "options": {
+          "queryBatching": "independently"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        544,
+        -96
+      ],
+      "id": "013f9ee5-ae51-438d-ab83-bbc4bac374d3",
+      "name": "Upsert Supplier",
+      "credentials": {
+        "postgres": {
+          "id": "kmBizOf4qGBGEmNC",
+          "name": "Postgres account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schema": {
+          "__rl": true,
+          "mode": "list",
+          "value": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "invoices",
+          "mode": "list",
+          "cachedResultName": "invoices"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "supplier_id": "={{ $json.supplier_id }}",
+            "subtotal": "={{ $('Validate Invoice Data').item.json.subtotal }}",
+            "numero_factura": "={{ $('Validate Invoice Data').item.json.numero_factura }}",
+            "fecha_emision": "={{ $('Validate Invoice Data').item.json.fecha_emision }}",
+            "fecha_vencimiento": "={{ $('Validate Invoice Data').item.json.fecha_vencimiento }}",
+            "impuestos": "={{ $('Validate Invoice Data').item.json.impuestos }}",
+            "total": "={{ $('Validate Invoice Data').item.json.total }}",
+            "moneda": "={{ $('Validate Invoice Data').item.json.moneda }}",
+            "categoria": "={{ $('Validate Invoice Data').item.json.categoria }}",
+            "descripcion": "={{ $('Validate Invoice Data').item.json.descripcion }}",
+            "observaciones_ia": "={{ $('Validate Invoice Data').item.json.alertas.join(' | ') }}",
+            "archivo_origen": "={{ $('Validate Invoice Data').item.json.filename }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "invoice_id",
+              "displayName": "invoice_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "supplier_id",
+              "displayName": "supplier_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "numero_factura",
+              "displayName": "numero_factura",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "fecha_emision",
+              "displayName": "fecha_emision",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "fecha_vencimiento",
+              "displayName": "fecha_vencimiento",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "fecha_recepcion",
+              "displayName": "fecha_recepcion",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "subtotal",
+              "displayName": "subtotal",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "impuestos",
+              "displayName": "impuestos",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "total",
+              "displayName": "total",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "moneda",
+              "displayName": "moneda",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "estado",
+              "displayName": "estado",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "categoria",
+              "displayName": "categoria",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "descripcion",
+              "displayName": "descripcion",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "observaciones_ia",
+              "displayName": "observaciones_ia",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "archivo_origen",
+              "displayName": "archivo_origen",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        688,
+        -208
+      ],
+      "id": "c55dde0f-c029-4eaa-995e-670cf12a382e",
+      "name": "Insert Invoice",
+      "credentials": {
+        "postgres": {
+          "id": "kmBizOf4qGBGEmNC",
+          "name": "Postgres account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const invoices = $input.all();\nconst validated = $('Validate Invoice Data').all();\n\nconst result = [];\n\nfor (let i = 0; i < invoices.length; i++) {\n  const invoiceId = invoices[i].json.invoice_id;\n  const items = validated[i].json.items;\n\n  for (const it of items) {\n    result.push({\n      json: {\n        invoice_id: invoiceId,\n        descripcion: it.descripcion,\n        cantidad: it.cantidad,\n        precio_unitario: it.precio_unitario,\n        subtotal: it.subtotal\n      }\n    });\n  }\n}\n\nreturn result;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        832,
+        -96
+      ],
+      "id": "6551c1c3-6664-4715-a2d5-429ab51f74f1",
+      "name": "Split Line Items"
+    },
+    {
+      "parameters": {
+        "schema": {
+          "__rl": true,
+          "mode": "list",
+          "value": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "processed_files",
+          "mode": "list",
+          "cachedResultName": "processed_files"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "filename": "={{ $('Validate Invoice Data').item.json.filename }}",
+            "status": "SUCCESS"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "file_id",
+              "displayName": "file_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "filename",
+              "displayName": "filename",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "processed_at",
+              "displayName": "processed_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        832,
+        -320
+      ],
+      "id": "1625c60f-091d-417c-b250-15d8114cd455",
+      "name": "Mark as Processed",
+      "credentials": {
+        "postgres": {
+          "id": "kmBizOf4qGBGEmNC",
+          "name": "Postgres account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schema": {
+          "__rl": true,
+          "mode": "list",
+          "value": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "invoice_line_items",
+          "mode": "list",
+          "cachedResultName": "invoice_line_items"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "invoice_id": "={{ $json.invoice_id }}",
+            "cantidad": "={{ $json.cantidad }}",
+            "precio_unitario": "={{ $json.precio_unitario }}",
+            "subtotal": "={{ $json.subtotal }}",
+            "descripcion": "={{ $json.descripcion }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "line_id",
+              "displayName": "line_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "invoice_id",
+              "displayName": "invoice_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "descripcion",
+              "displayName": "descripcion",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "cantidad",
+              "displayName": "cantidad",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "precio_unitario",
+              "displayName": "precio_unitario",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "subtotal",
+              "displayName": "subtotal",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        976,
+        -96
+      ],
+      "id": "f4fda23e-b9ef-4984-8235-9f1126e09819",
+      "name": "Insert Line Items",
+      "credentials": {
+        "postgres": {
+          "id": "kmBizOf4qGBGEmNC",
+          "name": "Postgres account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO customers (nombre, nit, email, telefono, direccion, categoria, estado)\nVALUES (\n  '{{ $json.proveedor.nombre }}',\n  '{{ $json.proveedor.nit }}',\n  '{{ $json.proveedor.email }}',\n  '{{ $json.proveedor.telefono }}',\n  '{{ $json.proveedor.direccion }}',\n  '{{ $json.categoria }}',\n  'ACTIVO'\n)\nON CONFLICT (nit) DO UPDATE SET\n  nombre = EXCLUDED.nombre,\n  email = EXCLUDED.email,\n  telefono = EXCLUDED.telefono,\n  direccion = EXCLUDED.direccion,\n  categoria = EXCLUDED.categoria,\n  estado = EXCLUDED.estado\nRETURNING customer_id;",
+        "options": {
+          "queryBatching": "independently"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        576,
+        144
+      ],
+      "id": "728837f3-9e47-4f00-8db7-0f6e2d3fdf86",
+      "name": "Upsert Customer",
+      "credentials": {
+        "postgres": {
+          "id": "kmBizOf4qGBGEmNC",
+          "name": "Postgres account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.tipo }}",
+                    "rightValue": "=PROVEEDOR",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "ffe24008-022d-4ea5-b38a-1d732c5c02f0"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "1b2af521-7bdb-4924-94cf-1f1ecf93227a",
+                    "leftValue": "={{ $json.tipo }}",
+                    "rightValue": "CLIENTE",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        352,
+        32
+      ],
+      "id": "3668746b-fdd8-42bb-aad3-5f50066a8cd3",
+      "name": "Route by Tipo"
+    },
+    {
+      "parameters": {
+        "schema": {
+          "__rl": true,
+          "mode": "list",
+          "value": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "sales_invoices",
+          "mode": "list",
+          "cachedResultName": "sales_invoices"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "subtotal": "={{ $('Route by Tipo').item.json.subtotal }}",
+            "impuestos": "={{ $('Route by Tipo').item.json.impuestos }}",
+            "total": "={{ $('Route by Tipo').item.json.total }}",
+            "customer_id": "={{ $json.customer_id }}",
+            "numero_factura": "={{ $('Route by Tipo').item.json.numero_factura }}",
+            "fecha_emision": "={{ $('Route by Tipo').item.json.fecha_emision }}",
+            "fecha_vencimiento": "={{ $('Route by Tipo').item.json.fecha_vencimiento }}",
+            "moneda": "={{ $('Route by Tipo').item.json.moneda }}",
+            "categoria": "={{ $('Route by Tipo').item.json.categoria }}",
+            "descripcion": "={{ $('Route by Tipo').item.json.descripcion }}",
+            "observaciones_ia": "={{ $('Route by Tipo').item.json.alertas.join(' | ') }}",
+            "archivo_origen": "={{ $('Route by Tipo').item.json.filename }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "invoice_id",
+              "displayName": "invoice_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "customer_id",
+              "displayName": "customer_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "numero_factura",
+              "displayName": "numero_factura",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "fecha_emision",
+              "displayName": "fecha_emision",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "fecha_vencimiento",
+              "displayName": "fecha_vencimiento",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "fecha_recepcion",
+              "displayName": "fecha_recepcion",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "subtotal",
+              "displayName": "subtotal",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "impuestos",
+              "displayName": "impuestos",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "total",
+              "displayName": "total",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "moneda",
+              "displayName": "moneda",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "estado",
+              "displayName": "estado",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "categoria",
+              "displayName": "categoria",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "descripcion",
+              "displayName": "descripcion",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "observaciones_ia",
+              "displayName": "observaciones_ia",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "archivo_origen",
+              "displayName": "archivo_origen",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        736,
+        208
+      ],
+      "id": "4ec39c46-4758-499a-86fc-d3773d83a213",
+      "name": "Insert Sales Invoice",
+      "credentials": {
+        "postgres": {
+          "id": "kmBizOf4qGBGEmNC",
+          "name": "Postgres account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const invoices = $input.all();\nconst routed = $('Route by Tipo').all();\nconst result = [];\nfor (let i = 0; i < invoices.length; i++) {\n  const invoiceId = invoices[i].json.invoice_id;\n  const items = routed[i].json.items;\n  for (const it of items) {\n    result.push({\n      json: {\n        invoice_id: invoiceId,\n        descripcion: it.descripcion,\n        cantidad: it.cantidad,\n        precio_unitario: it.precio_unitario,\n        subtotal: it.subtotal\n      }\n    });\n  }\n}\nreturn result;;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        352
+      ],
+      "id": "c8aace0d-e755-4615-8530-9d0e10f7847c",
+      "name": "Split Sales Line Items"
+    },
+    {
+      "parameters": {
+        "schema": {
+          "__rl": true,
+          "mode": "list",
+          "value": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "sales_invoice_line_items",
+          "mode": "list",
+          "cachedResultName": "sales_invoice_line_items"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "invoice_id": "={{ $json.invoice_id }}",
+            "descripcion": "={{ $json.descripcion }}",
+            "cantidad": "={{ $json.cantidad }}",
+            "precio_unitario": "={{ $json.precio_unitario }}",
+            "subtotal": "={{ $json.subtotal }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "line_id",
+              "displayName": "line_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "invoice_id",
+              "displayName": "invoice_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "descripcion",
+              "displayName": "descripcion",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "cantidad",
+              "displayName": "cantidad",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "precio_unitario",
+              "displayName": "precio_unitario",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "subtotal",
+              "displayName": "subtotal",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1088,
+        352
+      ],
+      "id": "9cd94be2-026e-4b00-a7b8-b54b7d9c16c1",
+      "name": "Insert Sales Line Items",
+      "credentials": {
+        "postgres": {
+          "id": "kmBizOf4qGBGEmNC",
+          "name": "Postgres account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schema": {
+          "__rl": true,
+          "mode": "list",
+          "value": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "processed_files",
+          "mode": "list",
+          "cachedResultName": "processed_files"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "filename": "={{ $('Route by Tipo').item.json.filename }}",
+            "status": "SUCCESS"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "file_id",
+              "displayName": "file_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "filename",
+              "displayName": "filename",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "processed_at",
+              "displayName": "processed_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        896,
+        80
+      ],
+      "id": "e6ce0a6e-bb5a-4b68-8cf2-461244a0eba7",
+      "name": "Mark Sales as Processed",
+      "credentials": {
+        "postgres": {
+          "id": "kmBizOf4qGBGEmNC",
+          "name": "Postgres account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "granite4.1:3b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        1216,
+        -80
+      ],
+      "id": "28a65079-6749-4a27-a660-86bffe2f1c4e",
+      "name": "Ollama Chat Model1",
+      "credentials": {
+        "ollamaApi": {
+          "id": "aVvIt1Lbo4k78JIt",
+          "name": "Ollama account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Eres un auditor de facturas. Analiza los siguientes datos y responde SOLO con un JSON válido, sin texto adicional, con este formato exacto:\n{\"resultado\": \"PASSED\" o \"FAILED\" o \"WARNING\", \"mensaje\": \"explicación breve en español\"}\n\nDatos de la factura:\nProveedor: {{ $('Route by Tipo').item.json.proveedor.nombre }}\nNúmero: {{ $('Route by Tipo').item.json.numero_factura }}\nFecha emisión: {{ $('Route by Tipo').item.json.fecha_emision }}\nFecha vencimiento: {{ $('Route by Tipo').item.json.fecha_vencimiento }}\nSubtotal: {{ $('Route by Tipo').item.json.subtotal }}\nImpuestos: {{ $('Route by Tipo').item.json.impuestos }}\nTotal: {{ $('Route by Tipo').item.json.total }}\nAlertas previas del sistema: {{ $('Route by Tipo').item.json.alertas.join(', ') }}\n\nValida: 1) coherencia matemática subtotal+impuestos=total, 2) fecha vencimiento posterior a fecha emisión, 3) si hay alertas previas, considéralas.",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        1040,
+        -224
+      ],
+      "id": "0c3c8f3d-a1f6-44ff-9fd8-45b2ed0ddc46",
+      "name": "AI Validation"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const raw = $input.item.json.text;\nconst cleaned = raw.replace(/```json/g, '').replace(/```/g, '').trim();\nlet parsed;\ntry {\n  parsed = JSON.parse(cleaned);\n} catch (e) {\n  parsed = { resultado: 'WARNING', mensaje: 'No se pudo interpretar la respuesta de la IA.' };\n}\n\nconst invoiceId = $('Insert Invoice').item.json.invoice_id;\n\nreturn {\n  json: {\n    invoice_id: invoiceId,\n    tipo: 'COHERENCIA_IA',\n    resultado: parsed.resultado || 'WARNING',\n    mensaje: parsed.mensaje || ''\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1360,
+        -224
+      ],
+      "id": "b2516177-4b2d-4f2c-bd60-c25b7e75b28e",
+      "name": "Parse AI Validation"
+    },
+    {
+      "parameters": {
+        "schema": {
+          "__rl": true,
+          "mode": "list",
+          "value": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "invoice_validations",
+          "mode": "list",
+          "cachedResultName": "invoice_validations"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "invoice_id": "={{ $json.invoice_id }}",
+            "tipo": "={{ $json.tipo }}",
+            "resultado": "={{ $json.resultado }}",
+            "mensaje": "={{ $json.mensaje }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "validation_id",
+              "displayName": "validation_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "invoice_id",
+              "displayName": "invoice_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "tipo",
+              "displayName": "tipo",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "resultado",
+              "displayName": "resultado",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "mensaje",
+              "displayName": "mensaje",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1680,
+        -96
+      ],
+      "id": "6c8cd529-ec76-4c16-a269-e58186508cea",
+      "name": "Insert Validations",
+      "credentials": {
+        "postgres": {
+          "id": "kmBizOf4qGBGEmNC",
+          "name": "Postgres account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "granite4.1:3b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        1312,
+        336
+      ],
+      "id": "c152bc12-937b-485b-95e6-897cf97a5b87",
+      "name": "Ollama Chat Model2",
+      "credentials": {
+        "ollamaApi": {
+          "id": "aVvIt1Lbo4k78JIt",
+          "name": "Ollama account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Eres un auditor de facturas. Analiza los siguientes datos y responde SOLO con un JSON válido, sin texto adicional, con este formato exacto:\n{\"resultado\": \"PASSED\" o \"FAILED\" o \"WARNING\", \"mensaje\": \"explicación breve en español\"}\n\nDatos de la factura:\nCliente: {{ $('Route by Tipo').item.json.proveedor.nombre }}\nNúmero: {{ $('Route by Tipo').item.json.numero_factura }}\nFecha emisión: {{ $('Route by Tipo').item.json.fecha_emision }}\nFecha vencimiento: {{ $('Route by Tipo').item.json.fecha_vencimiento }}\nSubtotal: {{ $('Route by Tipo').item.json.subtotal }}\nImpuestos: {{ $('Route by Tipo').item.json.impuestos }}\nTotal: {{ $('Route by Tipo').item.json.total }}\nAlertas previas del sistema: {{ $('Route by Tipo').item.json.alertas.join(', ') }}\n\nValida: 1) coherencia matemática subtotal+impuestos=total, 2) fecha vencimiento posterior a fecha emisión, 3) si hay alertas previas, considéralas.",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        1312,
+        160
+      ],
+      "id": "0a49a3be-2a31-4119-b8f7-b6b80c2338a6",
+      "name": "AI Validation Sales"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const raw = $input.item.json.text;\nconst cleaned = raw.replace(/```json/g, '').replace(/```/g, '').trim();\nlet parsed;\ntry {\n  parsed = JSON.parse(cleaned);\n} catch (e) {\n  parsed = { resultado: 'WARNING', mensaje: 'No se pudo interpretar la respuesta de la IA.' };\n}\n\nconst invoiceId = $('Insert Sales Invoice').item.json.invoice_id;\n\nreturn {\n  json: {\n    invoice_id: invoiceId,\n    tipo: 'COHERENCIA_IA_VENTA',\n    resultado: parsed.resultado || 'WARNING',\n    mensaje: parsed.mensaje || ''\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1664,
+        160
+      ],
+      "id": "85bcd292-7553-4466-acb6-7e15e89a3f61",
+      "name": "Parse AI Validation Sales"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "List Invoice File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Replace Me": {
+      "main": [
+        [
+          {
+            "node": "Split in Batches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split in Batches": {
+      "main": [
+        [
+          {
+            "node": "Check Duplicate",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Replace Me",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List Invoice File": {
+      "main": [
+        [
+          {
+            "node": "Split in Batches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Duplicate": {
+      "main": [
+        [
+          {
+            "node": "¿Ya Procesada?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Ya Procesada?": {
+      "main": [
+        [
+          {
+            "node": "Skip - Ya Procesada",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Extract Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Text": {
+      "main": [
+        [
+          {
+            "node": "Generate Invoice Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Generate Invoice Data",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Invoice Data": {
+      "main": [
+        [
+          {
+            "node": "Parse Invoice JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Invoice JSON": {
+      "main": [
+        [
+          {
+            "node": "Validate Invoice Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Invoice Data": {
+      "main": [
+        [
+          {
+            "node": "Route by Tipo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert Supplier": {
+      "main": [
+        [
+          {
+            "node": "Insert Invoice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert Invoice": {
+      "main": [
+        [
+          {
+            "node": "Split Line Items",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Mark as Processed",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "AI Validation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Line Items": {
+      "main": [
+        [
+          {
+            "node": "Insert Line Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by Tipo": {
+      "main": [
+        [
+          {
+            "node": "Upsert Supplier",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Upsert Customer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert Customer": {
+      "main": [
+        [
+          {
+            "node": "Insert Sales Invoice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert Sales Invoice": {
+      "main": [
+        [
+          {
+            "node": "Split Sales Line Items",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Mark Sales as Processed",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "AI Validation Sales",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Sales Line Items": {
+      "main": [
+        [
+          {
+            "node": "Insert Sales Line Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Validation",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert Line Items": {
+      "main": [
+        []
+      ]
+    },
+    "AI Validation": {
+      "main": [
+        [
+          {
+            "node": "Parse AI Validation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse AI Validation": {
+      "main": [
+        [
+          {
+            "node": "Insert Validations",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert Sales Line Items": {
+      "main": [
+        []
+      ]
+    },
+    "Ollama Chat Model2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Validation Sales",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Validation Sales": {
+      "main": [
+        [
+          {
+            "node": "Parse AI Validation Sales",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse AI Validation Sales": {
+      "main": [
+        [
+          {
+            "node": "Insert Validations",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "68570da4-dea1-457b-8144-6a3e5485e27c",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "0ec6866177a5855f163d3dc4f29942cba4cd18223ea46929e6e117cd2afe490a"
+  },
+  "nodeGroups": [],
+  "id": "UtiCPoEPF6B5379F",
+  "tags": []
+}

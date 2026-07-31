@@ -1,0 +1,17 @@
+FACTURA DE VENTA
+Proveedor: Distribuidora Papelería Central SAS
+NIT: 900.456.789-3
+Email: ventas@papeleriacentral.com
+
+Número de Factura: PC-2026-089
+Fecha de emisión: 15 de abril de 2026
+Fecha de vencimiento: 30 de abril de 2026
+
+Descripción de servicios:
+- Resmas de papel carta - 50 unidades x $12.000 = $600.000
+- Cartuchos de tinta - 8 unidades x $45.000 = $360.000
+- Insumos de oficina varios - 1 lote x $180.000 = $180.000
+
+Subtotal: $1.140.000
+IVA (19%): $216.600
+TOTAL: $1.356.600

@@ -1,0 +1,16 @@
+FACTURA DE VENTA
+Proveedor: Inmobiliaria Centro Empresarial SAS
+NIT: 900.345.678-2
+Email: facturacion@centroempresarial.com
+
+Número de Factura: ICE-2026-018
+Fecha de emisión: 01 de mayo de 2026
+Fecha de vencimiento: 05 de mayo de 2026
+
+Descripción de servicios:
+- Arriendo oficina piso 4 - 1 mes x $3.500.000 = $3.500.000
+- Cuota de administración - 1 mes x $450.000 = $450.000
+
+Subtotal: $3.950.000
+IVA (19%): $0
+TOTAL: $3.950.000

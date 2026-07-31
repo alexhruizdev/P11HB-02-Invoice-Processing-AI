@@ -1,0 +1,19 @@
+FACTURA DE VENTA
+Proveedor: CleanPro Servicios Generales SAS
+NIT: 900.234.567-1
+Email: facturacion@cleanpro.com
+Dirección: Calle 6A N° 10-14 Mnz 3
+Teléfono: 654-987 321
+
+Número de Factura: CP-2026-052
+Fecha de emisión: 10 de mayo de 2026
+Fecha de vencimiento: 25 de mayo de 2026
+
+Descripción de servicios:
+- Servicio de limpieza mensual oficinas - 1 servicio x $1.200.000 = $1.200.000
+- Insumos de aseo - 1 lote x $150.000 = $150.000
+- Desinfección profunda trimestral - 1 servicio x $400.000 = $400.000
+
+Subtotal: $1.750.000
+IVA (19%): $332.500
+TOTAL: $2.082.500

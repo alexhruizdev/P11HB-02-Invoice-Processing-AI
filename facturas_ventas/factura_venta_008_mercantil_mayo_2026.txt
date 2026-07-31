@@ -1,0 +1,16 @@
+FACTURA DE VENTA
+Cliente: Grupo Mercantil del Valle SAS
+NIT: 800.333.444-5
+Email: contabilidad@mercantilvalle.com
+
+Número de Factura: GMV-2026-041
+Fecha de emisión: 15 de mayo de 2026
+Fecha de vencimiento: 14 de junio de 2026
+
+Descripción de servicios:
+- Licencias antivirus corporativo - 50 unidades x $18.000 = $900.000
+- Capacitación seguridad informática - 1 servicio x $400.000 = $400.000
+
+Subtotal: $1.300.000
+IVA (19%): $247.000
+TOTAL: $1.547.000
