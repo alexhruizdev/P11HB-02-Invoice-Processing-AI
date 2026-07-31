@@ -8,12 +8,14 @@ from contextlib import contextmanager
 load_dotenv()
 
 # Configuración de conexión (con valores por defecto para tu entorno)
+# Configuración de conexión (con valores por defecto para tu entorno local)
 DB_CONFIG = {
     "host": os.getenv("DB_HOST", "localhost"),
     "port": os.getenv("DB_PORT", "5432"),
     "database": os.getenv("DB_NAME", "p11hb_02"),
     "user": os.getenv("DB_USER", "postgres"),
-    "password": os.getenv("DB_PASSWORD", "Pg11hb.")
+    "password": os.getenv("DB_PASSWORD", "changeme"),
+    "sslmode": os.getenv("DB_SSLMODE", "prefer"),
 }
 
 @contextmanager
