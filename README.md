@@ -8,8 +8,10 @@ An end-to-end dual accounting automation system that processes both **Accounts P
 
 ## Live Demo
 
-📹 **[Watch Demo Video](#)** — 3-5 min walkthrough (coming soon)
-🌐 **[Live App](#)** — Coming soon
+🌐 **[Live App](https://p11-hb-02-invoice-processing-ai.vercel.app)** — try it now
+📹 **Demo Video** — coming soon
+
+> **Note:** The AI chat assistant (CHAT-G / CHAT-R) runs on a local LLM (Ollama) in development. It's not available in this public demo since it requires more resources than free-tier hosting provides — the chat will show an explanatory message instead of an error. The demo video will show the full chat experience running locally.
 
 ---
 
